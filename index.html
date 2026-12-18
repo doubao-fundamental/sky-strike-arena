@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Sky Strike Arena — 90-Second Aim Challenge</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{--bg:#070d1f;--panel:#0e1834;--line:#22356b;--cyan:#38e1ff;--blue:#2f7bff;--gold:#ffd84d;--red:#ff4d6d;--text:#eaf2ff;--muted:#93a7d4}
+  html,body{height:100%}
+  body{background:radial-gradient(1200px 700px at 50% -10%,#16306e 0%,var(--bg) 55%);color:var(--text);font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;overflow:hidden;user-select:none}
+  #app{height:100%;display:flex;flex-direction:column;max-width:1100px;margin:0 auto;padding:10px 14px 14px}
+  header{display:flex;align-items:center;gap:14px;padding:6px 2px 10px;flex-wrap:wrap}
+  .logo{width:40px;height:40px;flex:0 0 auto}
+  h1{font-size:clamp(18px,3vw,26px);letter-spacing:.14em;font-weight:800}
+  h1 span{color:var(--cyan)}
+  .tag{color:var(--muted);font-size:12px;letter-spacing:.08em}
+  .spacer{flex:1}
+  .btn{background:linear-gradient(180deg,#1b2c5c,#12204a);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:14px;cursor:pointer}
+  .btn:hover{border-color:var(--cyan)}
+  .btn.primary{background:linear-gradient(180deg,#35b6ff,#1c6bff);border-color:#54c8ff;font-weight:700}
+  #hud{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:8px}
+  .stat{background:rgba(14,24,52,.85);border:1px solid var(--line);border-radius:12px;padding:7px 10px;text-align:center}
+  .stat b{display:block;font-size:clamp(17px,3vw,24px);font-variant-numeric:tabular-nums}
+  .stat small{color:var(--muted);letter-spacing:.12em;font-size:10px}
+  #timeBarWrap{height:8px;background:#0a1430;border:1px solid var(--line);border-radius:99px;overflow:hidden;margin-bottom:8px}
+  #timeBar{height:100%;width:100%;background:linear-gradient(90deg,var(--cyan),var(--blue));transition:width .1s linear}
+  #timeBar.low{background:linear-gradient(90deg,var(--red),#ff8a4d)}
+  #stageWrap{position:relative;flex:1;min-height:320px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#08122b;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:none;touch-action:none}
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(5,10,28,.78);backdrop-filter:blur(3px);text-align:center;padding:20px;z-index:5}
+  .overlay.hidden{display:none}
+  .overlay h2{font-size:clamp(26px,5vw,44px);letter-spacing:.1em}
+  .overlay p{color:var(--muted);max-width:560px;line-height:1.55;font-size:15px}
+  .legend{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;font-size:13px;color:var(--muted)}
+  .dot{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:5px}
+  #countNum{font-size:96px;font-weight:900;color:var(--cyan);text-shadow:0 0 34px rgba(56,225,255,.7)}
+  #finalScore{font-size:56px;font-weight:900;color:var(--gold)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center}
+  input[type=text]{background:#0a1430;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:9px 12px;font-size:15px;width:200px;outline:none}
+  input[type=text]:focus{border-color:var(--cyan)}
+  #board{width:min(420px,92%);background:rgba(14,24,52,.9);border:1px solid var(--line);border-radius:14px;padding:12px 16px;text-align:left}
+  #board h3{letter-spacing:.16em;font-size:13px;color:var(--cyan);margin-bottom:8px;text-align:center}
+  #board ol{list-style:none}
+  #board li{display:flex;justify-content:space-between;padding:4px 2px;border-bottom:1px dashed rgba(80,110,190,.25);font-variant-numeric:tabular-nums;font-size:14px}
+  #board li:last-child{border-bottom:none}
+  #board .empty{color:var(--muted);text-align:center;font-size:13px}
+  footer{color:var(--muted);font-size:12px;text-align:center;padding-top:8px;letter-spacing:.05em}
+  @media (max-width:640px){#hud{grid-template-columns:repeat(3,1fr)}.stat:nth-child(4),.stat:nth-child(5){display:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <!-- Original logo artwork: stylized cloud + crosshair, drawn for this game -->
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M18 44a10 10 0 1 1 2-19.8A14 14 0 0 1 47 20a11 11 0 0 1-1 24z" fill="#123a7a" stroke="#38e1ff" stroke-width="2.5"/>
+      <circle cx="32" cy="34" r="8" fill="none" stroke="#ffd84d" stroke-width="2.5"/>
+      <path d="M32 20v7M32 41v7M18 34h7M39 34h7" stroke="#ffd84d" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="32" cy="34" r="2.2" fill="#ff4d6d"/>
+    </svg>
+    <div>
+      <h1>SKY STRIKE <span>ARENA</span></h1>
+      <div class="tag">90-SECOND AIM &amp; REACTION CHALLENGE</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="soundBtn" title="Toggle sound">🔊 Sound</button>
+    <button class="btn" id="pauseBtn" title="Pause (P / Esc)">⏸ Pause</button>
+  </header>
+
+  <div id="hud">
+    <div class="stat"><b id="hudTime">90.0</b><small>TIME LEFT</small></div>
+    <div class="stat"><b id="hudScore">0</b><small>SCORE</small></div>
+    <div class="stat"><b id="hudCombo">×1</b><small>COMBO</small></div>
+    <div class="stat"><b id="hudHits">0/0</b><small>HITS / SHOTS</small></div>
+    <div class="stat"><b id="hudAcc">—</b><small>ACCURACY</small></div>
+  </div>
+  <div id="timeBarWrap"><div id="timeBar"></div></div>
+
+  <div id="stageWrap">
+    <canvas id="game"></canvas>
+
+    <div class="overlay" id="menu">
+      <h2>READY TO <span style="color:var(--cyan)">STRIKE?</span></h2>
+      <p>Targets pop up in the arena for <b>90 seconds</b>. Click or tap them fast — smaller and faster targets are worth more. Chain hits to raise your combo multiplier. <b style="color:var(--red)">Don't hit the red bombs!</b></p>
+      <div class="legend">
+        <span><i class="dot" style="background:#38e1ff"></i>Orb · 100</span>
+        <span><i class="dot" style="background:#b07bff"></i>Dart · 200 (fast)</span>
+        <span><i class="dot" style="background:#ffd84d"></i>Star · 500 (rare)</span>
+        <span><i class="dot" style="background:#ff4d6d"></i>Bomb · −300, combo reset</span>
+      </div>
+      <button class="btn primary" id="startBtn" style="font-size:18px;padding:13px 34px">▶ START — 90 SECONDS</button>
+      <div id="board"><h3>🏆 LOCAL LEADERBOARD</h3><ol id="boardList"></ol></div>
+    </div>
+
+    <div class="overlay hidden" id="countdown"><div id="countNum">3</div></div>
+
+    <div class="overlay hidden" id="pauseMenu">
+      <h2>PAUSED</h2>
+      <div class="row">
+        <button class="btn primary" id="resumeBtn">▶ Resume</button>
+        <button class="btn" id="quitBtn">Quit to menu</button>
+      </div>
+    </div>
+
+    <div class="overlay hidden" id="gameOver">
+      <h2>TIME!</h2>
+      <div id="finalScore">0</div>
+      <p id="finalStats"></p>
+      <div class="row">
+        <input type="text" id="nameInput" maxlength="16" placeholder="Your name for the board" aria-label="Your name for the leaderboard">
+        <button class="btn primary" id="saveBtn">Save score</button>
+      </div>
+      <div id="board2"></div>
+      <div class="row">
+        <button class="btn primary" id="againBtn">↻ Play again</button>
+        <button class="btn" id="menuBtn">Menu</button>
+      </div>
+    </div>
+  </div>
+  <footer>Mouse / touch to aim &amp; shoot · P or Esc to pause · Works fully offline — scores are stored on this device only</footer>
+</div>
+
+<script>
+"use strict";
+/* Sky Strike Arena — original booth mini-game. All artwork is drawn in code; no external assets. */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('stageWrap');
+const $ = id => document.getElementById(id);
+const GAME_SECONDS = 90;
+const BOARD_KEY = 'sky-strike-arena-board-v1';
+
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = wrap.clientWidth; H = wrap.clientHeight;
+  canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+
+/* ---------- audio (synthesized, no files) ---------- */
+let audioCtx = null, soundOn = true;
+function beep(freq, dur, type, gain) {
+  if (!soundOn) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = type || 'sine'; o.frequency.value = freq;
+    g.gain.setValueAtTime(gain || 0.08, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) { /* audio unavailable: play silently */ }
+}
+
+/* ---------- game state ---------- */
+const state = {
+  mode: 'menu', // menu | countdown | playing | paused | over
+  timeLeft: GAME_SECONDS, score: 0, combo: 0, bestCombo: 0,
+  shots: 0, hits: 0, targets: [], particles: [], floaters: [],
+  spawnTimer: 0, elapsed: 0, mouse: {x: -100, y: -100, down: false},
+  shake: 0, saved: false
+};
+const TYPES = {
+  orb:  {r: 34, life: 1.6, points: 100, color: '#38e1ff', weight: 62},
+  dart: {r: 22, life: 1.05, points: 200, color: '#b07bff', weight: 22, moves: true},
+  star: {r: 26, life: 0.9, points: 500, color: '#ffd84d', weight: 6, moves: true},
+  bomb: {r: 30, life: 1.4, points: -300, color: '#ff4d6d', weight: 10}
+};
+function pickType() {
+  const total = Object.values(TYPES).reduce((s, t) => s + t.weight, 0);
+  let roll = Math.random() * total;
+  for (const [name, t] of Object.entries(TYPES)) { roll -= t.weight; if (roll <= 0) return name; }
+  return 'orb';
+}
+function difficulty() { return Math.min(1, state.elapsed / GAME_SECONDS); } // 0 -> 1 over the round
+function spawn() {
+  const name = pickType(), t = TYPES[name];
+  const margin = t.r + 14;
+  const speed = t.moves ? (60 + Math.random() * 120) * (0.7 + difficulty()) : 0;
+  const angle = Math.random() * Math.PI * 2;
+  state.targets.push({
+    type: name, x: margin + Math.random() * Math.max(1, W - margin * 2),
+    y: margin + Math.random() * Math.max(1, H - margin * 2),
+    r: t.r, born: state.elapsed, life: t.life * (1 - 0.25 * difficulty()),
+    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, seed: Math.random() * 10
+  });
+}
+function multiplier() { return 1 + Math.min(4, Math.floor(state.combo / 8)); } // x1..x5
+
+/* ---------- leaderboard (localStorage) ---------- */
+function loadBoard() {
+  try { return JSON.parse(localStorage.getItem(BOARD_KEY)) || []; } catch (e) { return []; }
+}
+function renderBoard(el) {
+  const board = loadBoard();
+  if (!board.length) { el.innerHTML = '<li class="empty">No scores yet — be the first!</li>'; return; }
+  el.innerHTML = board.slice(0, 10).map((e, i) =>
+    `<li><span>${i + 1}. ${escapeHtml(e.name)}</span><span>${e.score.toLocaleString()}</span></li>`).join('');
+}
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function saveScore(name) {
+  const board = loadBoard();
+  board.push({name: name || 'PLAYER', score: state.score, date: new Date().toISOString()});
+  board.sort((a, b) => b.score - a.score);
+  try { localStorage.setItem(BOARD_KEY, JSON.stringify(board.slice(0, 25))); } catch (e) {}
+}
+
+/* ---------- flow ---------- */
+function show(id) {
+  for (const o of ['menu', 'countdown', 'pauseMenu', 'gameOver'])
+    $(o).classList.toggle('hidden', o !== id);
+  if (!id) for (const o of ['menu', 'countdown', 'pauseMenu', 'gameOver']) $(o).classList.add('hidden');
+}
+function resetRound() {
+  Object.assign(state, {timeLeft: GAME_SECONDS, score: 0, combo: 0, bestCombo: 0,
+    shots: 0, hits: 0, targets: [], particles: [], floaters: [],
+    spawnTimer: 0, elapsed: 0, shake: 0, saved: false});
+  updateHud();
+}
+function startCountdown() {
+  resetRound(); state.mode = 'countdown'; show('countdown');
+  let n = 3; $('countNum').textContent = n; beep(440, 0.12, 'square', 0.05);
+  const iv = setInterval(() => {
+    n--;
+    if (n <= 0) {
+      clearInterval(iv); $('countNum').textContent = 'GO!';
+      beep(880, 0.2, 'square', 0.07);
+      setTimeout(() => { show(null); state.mode = 'playing'; }, 350);
+    } else { $('countNum').textContent = n; beep(440, 0.12, 'square', 0.05); }
+  }, 650);
+}
+function endRound() {
+  state.mode = 'over'; state.targets = [];
+  const acc = state.shots ? Math.round(state.hits / state.shots * 100) : 0;
+  $('finalScore').textContent = state.score.toLocaleString();
+  $('finalStats').textContent =
+    `Hits ${state.hits}/${state.shots} · Accuracy ${acc}% · Best combo ${state.bestCombo} (×${1 + Math.min(4, Math.floor(state.bestCombo / 8))})`;
+  $('saveBtn').disabled = false; $('saveBtn').textContent = 'Save score';
+  $('board2').innerHTML = '';
+  show('gameOver'); beep(660, 0.25, 'triangle', 0.09);
+  setTimeout(() => $('nameInput').focus(), 60);
+}
+function toMenu() { state.mode = 'menu'; resetRound(); renderBoard($('boardList')); show('menu'); }
+function togglePause(force) {
+  if (state.mode === 'playing' && force !== false) { state.mode = 'paused'; show('pauseMenu'); }
+  else if (state.mode === 'paused' && force !== true) { state.mode = 'playing'; show(null); }
+}
+
+/* ---------- shooting ---------- */
+function shoot(x, y) {
+  if (state.mode !== 'playing') return;
+  state.shots++;
+  // topmost target first
+  for (let i = state.targets.length - 1; i >= 0; i--) {
+    const t = state.targets[i];
+    if (Math.hypot(x - t.x, y - t.y) <= t.r + 4) {
+      state.targets.splice(i, 1);
+      burst(t.x, t.y, TYPES[t.type].color);
+      if (t.type === 'bomb') {
+        state.score = Math.max(0, state.score + TYPES.bomb.points);
+        state.combo = 0; state.shake = 10;
+        floater(t.x, t.y, '−300 💥', '#ff4d6d');
+        beep(140, 0.3, 'sawtooth', 0.12);
+      } else {
+        state.hits++; state.combo++;
+        state.bestCombo = Math.max(state.bestCombo, state.combo);
+        const gained = TYPES[t.type].points * multiplier();
+        state.score += gained;
+        floater(t.x, t.y, '+' + gained, TYPES[t.type].color);
+        beep(520 + Math.min(600, state.combo * 18), 0.09, 'sine', 0.08);
+      }
+      updateHud(); return;
+    }
+  }
+  state.combo = 0; // miss breaks the chain
+  floater(x, y, 'MISS', '#93a7d4');
+  beep(220, 0.08, 'triangle', 0.04);
+  updateHud();
+}
+function burst(x, y, color) {
+  for (let i = 0; i < 16; i++) {
+    const a = Math.random() * Math.PI * 2, s = 60 + Math.random() * 220;
+    state.particles.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.45, age: 0, color});
+  }
+}
+function floater(x, y, text, color) { state.floaters.push({x, y, text, color, age: 0}); }
+
+function updateHud() {
+  $('hudTime').textContent = Math.max(0, state.timeLeft).toFixed(1);
+  $('hudScore').textContent = state.score.toLocaleString();
+  $('hudCombo').textContent = '×' + multiplier() + (state.combo ? ` (${state.combo})` : '');
+  $('hudHits').textContent = state.hits + '/' + state.shots;
+  $('hudAcc').textContent = state.shots ? Math.round(state.hits / state.shots * 100) + '%' : '—';
+  const bar = $('timeBar');
+  bar.style.width = (Math.max(0, state.timeLeft) / GAME_SECONDS * 100) + '%';
+  bar.classList.toggle('low', state.timeLeft <= 10);
+}
+
+/* ---------- update & render ---------- */
+let lastTs = performance.now();
+function frame(ts) {
+  const dt = Math.min(0.05, (ts - lastTs) / 1000); lastTs = ts;
+  if (state.mode === 'playing') update(dt);
+  draw();
+  requestAnimationFrame(frame);
+}
+function update(dt) {
+  state.elapsed += dt; state.timeLeft -= dt;
+  if (state.timeLeft <= 0) { state.timeLeft = 0; updateHud(); endRound(); return; }
+  // spawn cadence tightens as the round goes on; cap concurrent targets
+  state.spawnTimer -= dt;
+  const interval = 0.85 - 0.45 * difficulty();
+  if (state.spawnTimer <= 0 && state.targets.length < 6) { spawn(); state.spawnTimer = interval; }
+  for (let i = state.targets.length - 1; i >= 0; i--) {
+    const t = state.targets[i];
+    t.x += t.vx * dt; t.y += t.vy * dt;
+    if (t.x < t.r || t.x > W - t.r) t.vx *= -1;
+    if (t.y < t.r || t.y > H - t.r) t.vy *= -1;
+    t.x = Math.max(t.r, Math.min(W - t.r, t.x));
+    t.y = Math.max(t.r, Math.min(H - t.r, t.y));
+    if (state.elapsed - t.born > t.life) {
+      if (t.type !== 'bomb') state.combo = 0; // letting a target expire breaks the chain
+      state.targets.splice(i, 1);
+    }
+  }
+  for (const p of state.particles) { p.age += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 300 * dt; }
+  state.particles = state.particles.filter(p => p.age < p.life);
+  for (const f of state.floaters) { f.age += dt; f.y -= 46 * dt; }
+  state.floaters = state.floaters.filter(f => f.age < 0.8);
+  state.shake = Math.max(0, state.shake - dt * 26);
+  updateHud();
+}
+function drawBackground() {
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#0a1738'); g.addColorStop(1, '#060d22');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  // arena grid + center ring (original decoration)
+  ctx.strokeStyle = 'rgba(70,110,200,0.14)'; ctx.lineWidth = 1;
+  for (let x = 0; x <= W; x += 56) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y <= H; y += 56) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(56,225,255,0.18)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(W / 2, H / 2, Math.min(W, H) * 0.24, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W / 2, H / 2, Math.min(W, H) * 0.13, 0, Math.PI * 2); ctx.stroke();
+  // soft clouds drifting (sky motif, drawn in code)
+  ctx.fillStyle = 'rgba(90,140,230,0.10)';
+  const t = performance.now() / 1000;
+  for (let i = 0; i < 5; i++) {
+    const cx = ((i * 263 + t * (8 + i * 3)) % (W + 240)) - 120;
+    const cy = 40 + (i * 97) % Math.max(80, H - 80);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 62, 17, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 36, cy + 5, 44, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+function drawTarget(t) {
+  const age = state.elapsed - t.born;
+  const remain = 1 - age / t.life;
+  const pop = Math.min(1, age / 0.12);
+  const shrink = remain < 0.25 ? 0.65 + remain * 1.4 : 1;
+  const r = t.r * pop * shrink;
+  const c = TYPES[t.type].color;
+  ctx.save(); ctx.translate(t.x, t.y);
+  // lifetime ring
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, r + 6, -Math.PI / 2, -Math.PI / 2 + remain * Math.PI * 2); ctx.stroke();
+  const g = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, c); g.addColorStop(1, 'rgba(8,16,40,0.9)');
+  ctx.fillStyle = g; ctx.shadowColor = c; ctx.shadowBlur = 18;
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#0a1430'; ctx.font = `900 ${Math.round(r * 0.95)}px Arial`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(t.type === 'bomb' ? '✕' : t.type === 'star' ? '★' : t.type === 'dart' ? '◆' : '◎', 0, 1);
+  ctx.restore();
+}
+function draw() {
+  ctx.save();
+  if (state.shake > 0) ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+  drawBackground();
+  for (const t of state.targets) drawTarget(t);
+  for (const p of state.particles) {
+    ctx.globalAlpha = 1 - p.age / p.life; ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.font = '800 19px Arial'; ctx.textAlign = 'center';
+  for (const f of state.floaters) {
+    ctx.globalAlpha = 1 - f.age / 0.8; ctx.fillStyle = f.color;
+    ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+  // crosshair follows pointer
+  if (state.mode === 'playing' && state.mouse.x >= 0) {
+    const {x, y} = state.mouse;
+    ctx.strokeStyle = '#38e1ff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - 24, y); ctx.lineTo(x - 8, y); ctx.moveTo(x + 8, y); ctx.lineTo(x + 24, y);
+    ctx.moveTo(x, y - 24); ctx.lineTo(x, y - 8); ctx.moveTo(x, y + 8); ctx.lineTo(x, y + 24);
+    ctx.stroke();
+    ctx.fillStyle = '#ff4d6d'; ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* ---------- input ---------- */
+function pointerPos(e) {
+  const rect = canvas.getBoundingClientRect();
+  const p = e.touches ? e.touches[0] : e;
+  return {x: p.clientX - rect.left, y: p.clientY - rect.top};
+}
+canvas.addEventListener('pointermove', e => { state.mouse = {...pointerPos(e), down: state.mouse.down}; });
+canvas.addEventListener('pointerdown', e => {
+  const p = pointerPos(e); state.mouse = {...p, down: true}; shoot(p.x, p.y);
+});
+canvas.addEventListener('pointerleave', () => { state.mouse.x = -100; });
+document.addEventListener('keydown', e => {
+  if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') togglePause();
+  if (e.key === ' ' && state.mode === 'menu') { e.preventDefault(); startCountdown(); }
+});
+$('startBtn').addEventListener('click', startCountdown);
+$('againBtn').addEventListener('click', startCountdown);
+$('menuBtn').addEventListener('click', toMenu);
+$('resumeBtn').addEventListener('click', () => togglePause(false));
+$('quitBtn').addEventListener('click', toMenu);
+$('pauseBtn').addEventListener('click', () => togglePause());
+$('soundBtn').addEventListener('click', () => {
+  soundOn = !soundOn;
+  $('soundBtn').textContent = soundOn ? '🔊 Sound' : '🔇 Muted';
+});
+$('saveBtn').addEventListener('click', () => {
+  if (state.saved) return;
+  state.saved = true;
+  saveScore($('nameInput').value.trim().toUpperCase());
+  $('saveBtn').disabled = true; $('saveBtn').textContent = '✓ Saved';
+  $('board2').innerHTML = '<div id="board"><h3>🏆 LOCAL LEADERBOARD</h3><ol id="boardList2"></ol></div>';
+  renderBoard($('boardList2'));
+});
+$('nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('saveBtn').click(); });
+
+resize(); toMenu(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
